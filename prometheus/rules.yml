@@ -1,0 +1,116 @@
+groups:
+  - name: rate_limiter_alerts
+    rules:
+      # High rate limiting activity
+      - alert: HighRateLimitingActivity
+        expr: rate(rl_requests_total{decision="block"}[5m]) > 10
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High rate limiting activity detected"
+          description: "Route {{ $labels.route }} is blocking {{ $value }} requests per second"
+
+      # Rate limiter storage errors
+      - alert: RateLimiterStorageErrors
+        expr: rate(rl_storage_errors_total[5m]) > 0.1
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Rate limiter storage errors"
+          description: "{{ $labels.backend }} storage is experiencing {{ $value }} errors per second"
+
+      # Rate limiter backend down
+      - alert: RateLimiterBackendDown
+        expr: rl_backend_health == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Rate limiter backend is down"
+          description: "{{ $labels.backend }} backend is not healthy"
+
+      # High response latency
+      - alert: HighRateLimiterLatency
+        expr: histogram_quantile(0.95, rate(rl_request_latency_seconds_bucket[5m])) > 0.1
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High rate limiter latency"
+          description: "95th percentile latency is {{ $value }}s for route {{ $labels.route }}"
+
+      # Hot key detection
+      - alert: HotKeyDetected
+        expr: increase(rl_hot_keys_detected_total[5m]) > 5
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Hot keys detected"
+          description: "{{ $value }} hot keys detected in the last 5 minutes"
+
+      # Penalty box activations
+      - alert: FrequentPenaltyBoxActivations
+        expr: rate(rl_penalty_box_total{action="enter"}[5m]) > 1
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Frequent penalty box activations"
+          description: "Route {{ $labels.route }} has {{ $value }} penalty box activations per second"
+
+      # Shadow mode would-block events
+      - alert: ShadowModeBlocks
+        expr: rate(rl_shadow_would_block_total[5m]) > 5
+        for: 5m
+        labels:
+          severity: info
+        annotations:
+          summary: "Shadow mode would-block events"
+          description: "Route {{ $labels.route }} would block {{ $value }} requests per second in normal mode"
+
+  - name: system_alerts
+    rules:
+      # High memory usage
+      - alert: HighMemoryUsage
+        expr: (node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes) / node_memory_MemTotal_bytes > 0.9
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High memory usage"
+          description: "Memory usage is above 90%"
+
+      # High CPU usage
+      - alert: HighCPUUsage
+        expr: 100 - (avg by(instance) (irate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 80
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High CPU usage"
+          description: "CPU usage is above 80%"
+
+  - name: redis_alerts
+    rules:
+      # Redis connection errors
+      - alert: RedisConnectionErrors
+        expr: increase(redis_rejected_connections_total[5m]) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Redis connection errors"
+          description: "Redis is rejecting connections"
+
+      # Redis memory usage
+      - alert: RedisHighMemoryUsage
+        expr: redis_memory_used_bytes / redis_memory_max_bytes > 0.9
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Redis high memory usage"
+          description: "Redis memory usage is above 90%"

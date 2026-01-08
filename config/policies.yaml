@@ -1,0 +1,65 @@
+defaults:
+  algo: token
+  rate_per_sec: 10         # 10 rps per key
+  burst: 30
+  headers_style: x-ratelimit
+  cost: 1
+  shadow: false
+
+routes:
+  - id: echo-endpoint
+    match: 
+      path_prefix: "/api/echo"
+    key_derivation: ip
+    algo: token
+    rate_per_sec: 5
+    burst: 10
+
+  - id: orders-user
+    match: 
+      regex: "^/api/orders(/.*)?$"
+    key_derivation: jwt.sub
+    algo: token
+    rate_per_sec: 5
+    burst: 10
+    method_costs: 
+      POST: 2
+      DELETE: 3   # write ops cost more
+    penalty_box: 
+      enabled: true
+      fail_threshold: 5
+      ttl_sec: 60
+
+  - id: heavy-endpoint
+    match: 
+      path_prefix: "/api/heavy"
+    key_derivation: "header:X-Api-Key"
+    algo: leaky
+    leak_per_sec: 2
+    capacity: 10
+    shadow: false
+
+  - id: burst-test
+    match:
+      path_prefix: "/api/burst"
+    key_derivation: ip
+    algo: token
+    rate_per_sec: 3
+    burst: 5
+    
+  - id: data-endpoint
+    match:
+      path_prefix: "/api/data"
+    key_derivation: "header:X-Api-Key"
+    algo: token
+    rate_per_sec: 8
+    burst: 15
+    
+  - id: healthz
+    match:
+      path_prefix: "/healthz"
+    key_derivation: ip
+    algo: token  
+    rate_per_sec: 100
+    burst: 200
+    whitelist: true  # bypass rate limiting
